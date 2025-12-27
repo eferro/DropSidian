@@ -1,9 +1,9 @@
 # Technical Debt Analysis — DropSidian
 
 **Analysis Date**: December 26, 2024
-**Last Updated**: December 27, 2024
-**Codebase Version**: main branch (commit 6124ed6)
-**Test Coverage**: 97.8%
+**Last Updated**: December 27, 2024 (Post-Refactor Review)
+**Codebase Version**: main branch (commit 9886b18)
+**Test Coverage**: 95.68% (308 tests)
 **Type Safety**: ✅ Full TypeScript, zero errors
 **Linting**: ✅ Zero ESLint errors
 
@@ -11,11 +11,11 @@
 
 ## Executive Summary
 
-DropSidian demonstrates **excellent test coverage (97.8%)** and follows modern React/TypeScript practices. The codebase is generally healthy, with no critical debt blocking development. However, several areas present opportunities for improvement that would increase maintainability and reduce long-term costs.
+DropSidian demonstrates **excellent test coverage (95.68%)** and follows modern React/TypeScript practices. The codebase is generally healthy, with no critical debt blocking development. The major refactor of `NotePreview.tsx` has been completed successfully.
 
 **Overall Health**: 🟢 Good
 **Critical Issues**: 0
-**High Priority Items**: 0 ~~1~~ ✅ Resolved
+**High Priority Items**: 0 ✅ (was 1, resolved)
 **Medium Priority Items**: 3
 **Quick Wins**: 5
 
@@ -57,26 +57,28 @@ The component was refactored by extracting business logic into 3 custom hooks:
 
 ---
 
-### 2. State Management Complexity in Home.tsx
+### 2. State Management Complexity in Home.tsx (215 lines)
 
 **Type**: Bit rot / Inadvertent
 **Location**: `src/pages/Home.tsx:23-42`
 **Impact**: MEDIUM | **Cost to fix**: MEDIUM | **Priority**: 🟡 MEDIUM
+**Coverage**: 78.85% (lowest in codebase)
 
 #### Problem
 
-- 13 useState declarations (23 React hooks total!)
+- 11 useState declarations
 - Complex interdependencies between states:
   - `vaultPath` + `inboxPath` + `isReconfiguring` + `previousConfig`
   - `selectedFile` + `isNewNote` + `isCreatingNote`
   - `refreshKey` (code smell: using state for cache invalidation)
 - Difficult to reason about state transitions
 - No clear state machine for UI modes
+- Low test coverage compared to rest of codebase
 
 #### Evidence
 
 ```typescript
-// 13 state variables!
+// 11 state variables with complex interdependencies
 const [vaultPath, setVaultPath] = useState<string | null>(() => getVaultPath());
 const [inboxPath, setInboxPath] = useState<string | null>(() => getInboxPath());
 const [selectedFile, setSelectedFile] = useState<string | null>(null);
@@ -321,15 +323,16 @@ export class ErrorBoundary extends Component<Props, State> {
 
 ---
 
-### 5. Callback Page Excessive Logging (228 lines)
+### 5. Callback Page Excessive Logging (228 lines, 18 debug calls)
 
 **Type**: Inadvertent (debugging code left in production)
 **Location**: `src/pages/Callback.tsx`
 **Impact**: LOW | **Cost to fix**: VERY LOW | **Priority**: 🟢 QUICK WIN
+**Coverage**: 82.06% (could be higher without debug code)
 
 #### Problem
 
-- 15+ `debugLog()` calls throughout OAuth callback flow
+- 18 `debugLog()` calls throughout OAuth callback flow
 - Logs potentially sensitive OAuth state information
 - Makes code harder to read (poor signal-to-noise ratio)
 - Callback.tsx is 228 lines, ~40% is logging code
@@ -629,7 +632,7 @@ This prevents accidental coverage drops during refactoring.
 | **VERY LOW** (< 1h) | 6 | Quick wins + logging |
 | **LOW** (1-3h) | 1 | Error boundaries |
 | **MEDIUM** (4-8h) | 2 | Deps update, state refactor |
-| **HIGH** (8-16h) | 1 | Component decomposition |
+| ~~**HIGH** (8-16h)~~ | ~~1~~ | ~~Component decomposition~~ ✅ Done |
 
 ---
 
@@ -677,28 +680,28 @@ This prevents accidental coverage drops during refactoring.
 
 ---
 
-### Sprint 4: Component Decomposition (Total: 6-10 hours)
+### ~~Sprint 4: Component Decomposition~~ ✅ COMPLETED
 
-1. **Break down NotePreview** (6-10h)
-   - Extract custom hooks (3h)
-   - Split into sub-components (3h)
-   - Update tests (2-4h)
-   - Refactor consumers (1h)
+1. ~~**Break down NotePreview**~~ ✅ Done (Dec 27, 2024)
+   - Extracted 3 custom hooks: `useNoteLoader`, `useNoteEditor`, `useNoteSave`
+   - 16 new tests added
+   - Component reduced from 374 → 297 lines (-21%)
 
-**Impact**: Long-term maintainability, team velocity improvement
+**Impact**: ✅ Achieved - Long-term maintainability, team velocity improvement
 
 ---
 
 ## Metrics & Tracking
 
-### Current Baseline
+### Current Baseline (December 27, 2024)
 
-- **Test Coverage**: 97.8%
+- **Test Coverage**: 95.68% (308 tests across 46 files)
 - **Type Coverage**: 100% (no any)
 - **Lint Errors**: 0
 - **Average Component Size**: ~100 lines
-- **Largest Component**: ~~374 lines (NotePreview)~~ → 297 lines ✅
+- **Largest Component**: 297 lines (NotePreview) ✅ reduced from 374
 - **Dependencies**: 29 total (15 outdated)
+- **Custom Hooks**: 5 (useAuth, usePasteImage, useLazyLoad, useNoteLoader, useNoteEditor, useNoteSave)
 
 ### Target Metrics (After Debt Paydown)
 
@@ -725,7 +728,7 @@ The codebase demonstrates **excellent engineering practices**:
 
 ### Strengths
 
-✅ **97.8% test coverage** — exceptional discipline
+✅ **95.68% test coverage** (308 tests) — exceptional discipline
 ✅ **Consistent naming conventions** — easy to navigate
 ✅ **No linting errors** — clean, formatted code
 ✅ **TypeScript fully typed** — no `any` abuse detected
@@ -809,6 +812,15 @@ The codebase demonstrates **excellent engineering practices**:
 ---
 
 **Next Review**: Q2 2025 (or after 50+ new commits)
+
+---
+
+## Changelog
+
+| Date | Changes |
+|------|---------|
+| Dec 27, 2024 | ✅ Completed NotePreview refactor (Item #1). Extracted 3 hooks, added 16 tests. |
+| Dec 26, 2024 | Initial analysis created |
 
 **Prepared by**: Technical Debt Analysis Agent
 **Based on**: Senior XP Developer — Technical Debt Analysis methodology
