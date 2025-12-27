@@ -1,21 +1,17 @@
-import { useEffect, useState, useCallback } from "react";
+import { useCallback } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
-import {
-  downloadFileWithMetadata,
-  updateFile,
-  uploadFile,
-  deleteFile,
-  moveFile,
-} from "../lib/dropbox-client";
-import { generateFilename } from "../lib/filename-utils";
+import { deleteFile } from "../lib/dropbox-client";
 import { useAuth } from "../context/AuthContext";
 import { NoteIndex } from "../lib/note-index";
 import { removeExtension } from "../lib/path-utils";
 import MarkdownWithWikilinks from "./MarkdownWithWikilinks";
 import AttachmentUploader from "./AttachmentUploader";
 import { usePasteImage } from "../hooks/usePasteImage";
+import { useNoteLoader } from "../hooks/useNoteLoader";
+import { useNoteEditor } from "../hooks/useNoteEditor";
+import { useNoteSave } from "../hooks/useNoteSave";
 import styles from "./NotePreview.module.css";
 
 interface NotePreviewProps {
@@ -47,157 +43,86 @@ function NotePreview({
 }: NotePreviewProps) {
   const { accessToken } = useAuth();
   const isNewNote = filePath === null;
-  const [content, setContent] = useState<string | null>(null);
-  const [editContent, setEditContent] = useState<string>("");
-  const [editTitle, setEditTitle] = useState<string>("");
-  const [rev, setRev] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!isNewNote);
-  const [saving, setSaving] = useState(false);
-  const [isEditing, setIsEditing] = useState(isNewNote || startInEditMode);
 
-  useEffect(() => {
-    if (!accessToken || !filePath || isNewNote) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    downloadFileWithMetadata(accessToken, filePath)
-      .then((result) => {
-        setContent(result.content);
-        setEditContent(result.content);
-        setRev(result.rev);
-        setLoading(false);
-        if (onContentLoaded) {
-          onContentLoaded(filePath, result.content);
-        }
-      })
-      .catch((err) => {
-        setError(err.message);
-        setLoading(false);
-      });
-  }, [accessToken, filePath, onContentLoaded, isNewNote]);
-
-  const handleSave = useCallback(async () => {
-    if (!accessToken) return;
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      if (isNewNote) {
-        if (!vaultPath || !inboxPath) {
-          setError("Vault path and inbox path are required to create a note");
-          setSaving(false);
-          return;
-        }
-
-        const lines = editContent.split("\n");
-        const title = lines[0]?.startsWith("# ") ? lines[0].slice(2) : "";
-        const body = title ? lines.slice(1).join("\n").trim() : editContent;
-
-        const noteName = generateFilename(title, body);
-        const noteFullPath = `${vaultPath}/${inboxPath}/${noteName}.md`;
-        const content = title.trim() ? `# ${title}\n\n${body}` : body;
-
-        await uploadFile(accessToken, noteFullPath, content);
-        setContent(content);
-        setIsEditing(false);
-        if (onCreateNote) {
-          onCreateNote(noteFullPath);
-        }
-      } else {
-        if (!rev) return;
-
-        const currentFileName = filePath.split("/").pop() ?? "";
-        const currentTitle = removeExtension(currentFileName);
-        const titleChanged = editTitle !== currentTitle;
-
-        let currentPath = filePath;
-        const currentRev = rev;
-
-        if (titleChanged && editTitle.trim()) {
-          const directory = filePath.substring(0, filePath.lastIndexOf("/"));
-          const newPath = `${directory}/${editTitle}.md`;
-          const moveResult = await moveFile(accessToken, filePath, newPath);
-          currentPath = moveResult.path_display;
-          if (onRename) {
-            onRename(currentPath);
-          }
-        }
-
-        const result = await updateFile(
-          accessToken,
-          currentPath,
-          editContent,
-          currentRev,
-        );
-        setContent(editContent);
-        setRev(result.rev);
-        setIsEditing(false);
-      }
-    } catch (err) {
-      if (err instanceof Error && err.message.includes("Conflict")) {
-        setError("Conflict: The file was modified elsewhere. Please reload.");
-      } else {
-        setError(err instanceof Error ? err.message : "Failed to save");
-      }
-    } finally {
-      setSaving(false);
-    }
-  }, [
+  const {
+    content,
+    rev,
+    loading,
+    error: loadError,
+    setContent,
+    setRev,
+  } = useNoteLoader({
     accessToken,
     filePath,
+    onContentLoaded,
+  });
+
+  const {
     editContent,
     editTitle,
-    rev,
+    isEditing,
+    setEditContent,
+    setEditTitle,
+    setIsEditing,
+    startEdit,
+    cancelEdit,
+  } = useNoteEditor({
     isNewNote,
+    startInEditMode,
+    content,
+    filePath,
+  });
+
+  const {
+    saving,
+    error,
+    save,
+    clearError,
+  } = useNoteSave({
+    accessToken,
+    filePath,
+    isNewNote,
+    rev,
     vaultPath,
     inboxPath,
-    onCreateNote,
-    onRename,
-  ]);
+  });
 
-  const handleEdit = () => {
-    setEditContent(content ?? "");
-    const currentFileName = filePath ? filePath.split("/").pop() ?? "" : "";
-    setEditTitle(removeExtension(currentFileName));
-    setIsEditing(true);
-  };
+  const handleSave = useCallback(async () => {
+    await save({
+      editContent,
+      editTitle,
+      onSuccess: (newContent, newRev) => {
+        setContent(newContent);
+        if (newRev) setRev(newRev);
+        setIsEditing(false);
+      },
+      onCreateNote,
+      onRename,
+    });
+  }, [save, editContent, editTitle, setContent, setRev, setIsEditing, onCreateNote, onRename]);
 
   const handleCancelEdit = () => {
     if (isNewNote) {
       onClose();
       return;
     }
-    setEditContent(content ?? "");
-    setIsEditing(false);
-    setError(null);
+    cancelEdit();
+    clearError();
   };
 
   const handleImagePasted = useCallback((filename: string) => {
     setEditContent((prev) => `${prev}\n![[${filename}]]`);
-  }, []);
+  }, [setEditContent]);
 
   const currentNotePathForUpload =
     filePath ||
     (vaultPath && inboxPath ? `${vaultPath}/${inboxPath}/temp.md` : "");
 
-  const { handlePaste: handlePasteImage, uploading: uploadingPastedImage } =
-    usePasteImage({
-      accessToken: accessToken ?? "",
-      currentNotePath: currentNotePathForUpload,
-      onImagePasted: handleImagePasted,
-    });
-
-  const handlePaste = useCallback(
-    (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-      handlePasteImage(event);
-    },
-    [handlePasteImage],
-  );
+  const { handlePaste, uploading: uploadingPastedImage } = usePasteImage({
+    accessToken: accessToken ?? "",
+    currentNotePath: currentNotePathForUpload,
+    onImagePasted: handleImagePasted,
+  });
 
   const handleBackdropClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
@@ -233,11 +158,11 @@ function NotePreview({
     );
   }
 
-  if (error && !isEditing) {
+  if (loadError && !isEditing) {
     return (
       <div className={styles.modalBackdrop} onClick={handleBackdropClick}>
         <div className={styles.errorContainer}>
-          <p className={styles.errorText}>Error: {error}</p>
+          <p className={styles.errorText}>Error: {loadError}</p>
           <button
             type="button"
             className={styles.errorCloseButton}
@@ -294,7 +219,7 @@ function NotePreview({
                   <button
                     type="button"
                     className={styles.editButton}
-                    onClick={handleEdit}
+                    onClick={startEdit}
                   >
                     ✎ Edit
                   </button>
@@ -328,9 +253,7 @@ function NotePreview({
                 <AttachmentUploader
                   currentNotePath={currentNotePathForUpload}
                   accessToken={accessToken}
-                  onUploadComplete={(filename) => {
-                    setEditContent((prev) => `${prev}\n![[${filename}]]`);
-                  }}
+                  onUploadComplete={handleImagePasted}
                 />
               )}
               <div className={styles.editorContainer}>
