@@ -23,7 +23,9 @@ DropSidian gives you **instant access to your Obsidian vault** from any browser:
 - ✅ **Read your notes** — Browse and view your markdown files with proper rendering
 - ✅ **Quick capture** — Create new notes directly into your Inbox folder
 - ✅ **Edit on the go** — Make changes that sync back to your vault
-- ✅ **Attach files** — Add images and PDFs to your notes
+- ✅ **Two view modes** — Switch between Inbox (for quick capture) and Vault (for browsing)
+- ✅ **Manage notes** — Delete, rename, and organize your notes
+- ✅ **Attach files** — Upload images and PDFs or paste images from clipboard
 - ✅ **Obsidian-compatible** — Wikilinks (`[[Note]]`) and embeds (`![[image.png]]`) work as expected
 
 ## Features
@@ -33,9 +35,14 @@ DropSidian gives you **instant access to your Obsidian vault** from any browser:
 | 🔐 **Secure Auth** | OAuth 2.0 with PKCE — no passwords stored, no backend needed |
 | 💾 **Remember Me** | Stay logged in across sessions |
 | 📂 **Vault Selection** | Select any Dropbox folder as your vault root |
+| 📁 **Dual View Modes** | Switch between Inbox (quick capture) and Vault (full browsing) |
 | 🔗 **Wikilinks** | Navigate between notes using Obsidian's link syntax |
-| 🔍 **Search** | Find notes by title or content |
+| 🔍 **Search** | Find notes by title or content across your vault |
+| ✏️ **Edit & Create** | Create new notes and edit existing ones with live preview |
+| 🗑️ **Delete Notes** | Remove notes directly from the interface |
+| 🔄 **Rename Notes** | Rename notes without leaving the editor |
 | 📎 **Attachments** | Upload images and PDFs alongside your notes |
+| 📋 **Paste Images** | Paste images directly from clipboard into notes |
 | 📝 **Markdown** | Full GitHub Flavored Markdown support |
 | 🖼️ **Image Embeds** | View embedded images directly in your notes |
 
@@ -56,7 +63,7 @@ That's it. Your notes stay in Dropbox. Obsidian on your desktop sees all changes
 
 ## Getting Started
 
-Visit **[DropSidian](https://yourusername.github.io/DropSidian/)** and connect your Dropbox account.
+Visit **[DropSidian](https://eferro.github.io/DropSidian/)** and connect your Dropbox account.
 
 ## Development
 
