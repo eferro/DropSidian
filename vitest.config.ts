@@ -12,6 +12,12 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
+      thresholds: {
+        lines: 95,
+        functions: 75,
+        branches: 90,
+        statements: 95,
+      },
       exclude: [
         'node_modules/',
         'src/test/',

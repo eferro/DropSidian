@@ -25,7 +25,6 @@ function InboxNotesList({
   const { accessToken } = useAuth();
   const [notes, setNotes] = useState<InboxNote[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedNotes, setSelectedNotes] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!accessToken) return;
@@ -50,33 +49,15 @@ function InboxNotesList({
     window.dispatchEvent(event);
   };
 
-  const toggleSelection = (noteId: string) => {
-    setSelectedNotes((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(noteId)) {
-        newSet.delete(noteId);
-      } else {
-        newSet.add(noteId);
-      }
-      return newSet;
-    });
-  };
-
-  const handleDeleteSelected = async () => {
-    const count = selectedNotes.size;
+  const handleDeleteNote = async (note: InboxNote, e: React.MouseEvent) => {
+    e.stopPropagation();
     const confirmed = window.confirm(
-      `Delete ${count} note(s)? This cannot be undone.`,
+      `Delete "${note.name}"? This cannot be undone.`,
     );
 
     if (!confirmed || !accessToken) return;
 
-    const notesToDelete = notes.filter((note) => selectedNotes.has(note.id));
-
-    await Promise.all(
-      notesToDelete.map((note) => deleteFile(accessToken, note.path_display)),
-    );
-
-    setSelectedNotes(new Set());
+    await deleteFile(accessToken, note.path_display);
 
     if (onDelete) {
       onDelete();
@@ -85,23 +66,13 @@ function InboxNotesList({
 
   return (
     <div className={styles.container}>
-      {selectedNotes.size > 0 && (
-        <button
-          type="button"
-          className={styles.deleteButton}
-          onClick={handleDeleteSelected}
-        >
-          Delete selected ({selectedNotes.size})
-        </button>
-      )}
       <div className={styles.grid}>
         {notes.map((note) => {
           const nameWithoutExt = note.name.replace(/\.md$/, "");
-          const isSelected = selectedNotes.has(note.id);
           return (
             <div
               key={note.id}
-              className={`${styles.card} ${isSelected ? styles.cardSelected : ""}`}
+              className={styles.card}
               role="button"
               tabIndex={0}
               onClick={() => handleNoteClick(note.path_display)}
@@ -112,13 +83,15 @@ function InboxNotesList({
                 }
               }}
             >
-              <input
-                type="checkbox"
-                className={styles.checkbox}
-                checked={selectedNotes.has(note.id)}
-                onChange={() => toggleSelection(note.id)}
-                onClick={(e) => e.stopPropagation()}
-              />
+              <button
+                type="button"
+                className={styles.deleteIconButton}
+                onClick={(e) => handleDeleteNote(note, e)}
+                aria-label="Delete note"
+                title="Delete note"
+              >
+                🗑️
+              </button>
               <h3 className={styles.cardTitle}>{nameWithoutExt}</h3>
               {note.content && (
                 <div className={styles.cardPreview}>

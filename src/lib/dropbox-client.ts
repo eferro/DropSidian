@@ -1,3 +1,6 @@
+const DEFAULT_PREVIEW_LENGTH = 500;
+const HTTP_CONFLICT = 409;
+
 async function assertResponseOk(
   response: Response,
   errorPrefix: string,
@@ -238,7 +241,7 @@ export async function updateFile(
     },
   );
 
-  if (response.status === 409) {
+  if (response.status === HTTP_CONFLICT) {
     throw new Error("Conflict: file was modified");
   }
 
@@ -381,7 +384,7 @@ export async function listInboxNotesWithContent(
   accessToken: string,
   vaultPath: string,
   inboxPath: string,
-  maxContentLength: number = 500,
+  maxContentLength: number = DEFAULT_PREVIEW_LENGTH,
 ): Promise<InboxNote[]> {
   const notes = await listInboxNotes(accessToken, vaultPath, inboxPath);
 

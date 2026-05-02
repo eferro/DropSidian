@@ -3,7 +3,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import InboxNotesList from "./InboxNotesList";
 import * as dropboxClient from "../lib/dropbox-client";
-import styles from "./InboxNotesList.module.css";
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({
@@ -172,7 +171,7 @@ describe("InboxNotesList", () => {
     expect(screen.getByText("This is the preview content")).toBeInTheDocument();
   });
 
-  it("renders a checkbox for each note card", async () => {
+  it("renders a delete button for each note card", async () => {
     vi.spyOn(dropboxClient, "listInboxNotesWithContent").mockResolvedValue([
       {
         name: "Note 1.md",
@@ -196,11 +195,11 @@ describe("InboxNotesList", () => {
       expect(screen.getByText("Note 1")).toBeInTheDocument();
     });
 
-    const checkboxes = screen.getAllByRole("checkbox");
-    expect(checkboxes).toHaveLength(2);
+    const deleteButtons = screen.getAllByRole("button", { name: /delete/i });
+    expect(deleteButtons).toHaveLength(2);
   });
 
-  it("applies selected class when checkbox is checked", async () => {
+  it("deletes a single note when delete button is clicked", async () => {
     vi.spyOn(dropboxClient, "listInboxNotesWithContent").mockResolvedValue([
       {
         name: "Note 1.md",
@@ -208,77 +207,6 @@ describe("InboxNotesList", () => {
         path_lower: "/vault/inbox/note 1.md",
         id: "id:1",
         server_modified: "2024-01-15T10:00:00Z",
-      },
-    ]);
-
-    const user = userEvent.setup();
-    render(<InboxNotesList vaultPath="/vault" inboxPath="Inbox" />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Note 1")).toBeInTheDocument();
-    });
-
-    const card = screen.getByRole("button", { name: /note 1/i });
-    expect(card).not.toHaveClass(styles.cardSelected);
-
-    const checkbox = screen.getByRole("checkbox");
-    await user.click(checkbox);
-
-    expect(card).toHaveClass(styles.cardSelected);
-  });
-
-  it("shows delete button when notes are selected", async () => {
-    vi.spyOn(dropboxClient, "listInboxNotesWithContent").mockResolvedValue([
-      {
-        name: "Note 1.md",
-        path_display: "/vault/Inbox/Note 1.md",
-        path_lower: "/vault/inbox/note 1.md",
-        id: "id:1",
-        server_modified: "2024-01-15T10:00:00Z",
-      },
-      {
-        name: "Note 2.md",
-        path_display: "/vault/Inbox/Note 2.md",
-        path_lower: "/vault/inbox/note 2.md",
-        id: "id:2",
-        server_modified: "2024-01-14T10:00:00Z",
-      },
-    ]);
-
-    const user = userEvent.setup();
-    render(<InboxNotesList vaultPath="/vault" inboxPath="Inbox" />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Note 1")).toBeInTheDocument();
-    });
-
-    expect(screen.queryByText(/delete selected/i)).not.toBeInTheDocument();
-
-    const checkboxes = screen.getAllByRole("checkbox");
-    await user.click(checkboxes[0]);
-
-    expect(screen.getByText("Delete selected (1)")).toBeInTheDocument();
-
-    await user.click(checkboxes[1]);
-
-    expect(screen.getByText("Delete selected (2)")).toBeInTheDocument();
-  });
-
-  it("deletes selected notes when delete button is clicked", async () => {
-    vi.spyOn(dropboxClient, "listInboxNotesWithContent").mockResolvedValue([
-      {
-        name: "Note 1.md",
-        path_display: "/vault/Inbox/Note 1.md",
-        path_lower: "/vault/inbox/note 1.md",
-        id: "id:1",
-        server_modified: "2024-01-15T10:00:00Z",
-      },
-      {
-        name: "Note 2.md",
-        path_display: "/vault/Inbox/Note 2.md",
-        path_lower: "/vault/inbox/note 2.md",
-        id: "id:2",
-        server_modified: "2024-01-14T10:00:00Z",
       },
     ]);
 
@@ -301,29 +229,16 @@ describe("InboxNotesList", () => {
       expect(screen.getByText("Note 1")).toBeInTheDocument();
     });
 
-    const checkboxes = screen.getAllByRole("checkbox");
-    await user.click(checkboxes[0]);
-    await user.click(checkboxes[1]);
-
-    const deleteButton = screen.getByText("Delete selected (2)");
+    const deleteButton = screen.getByRole("button", { name: /delete/i });
     await user.click(deleteButton);
 
     expect(confirmSpy).toHaveBeenCalledWith(
-      "Delete 2 note(s)? This cannot be undone.",
+      'Delete "Note 1.md"? This cannot be undone.',
     );
-    expect(deleteSpy).toHaveBeenCalledTimes(2);
     expect(deleteSpy).toHaveBeenCalledWith(
       "test-token",
       "/vault/Inbox/Note 1.md",
     );
-    expect(deleteSpy).toHaveBeenCalledWith(
-      "test-token",
-      "/vault/Inbox/Note 2.md",
-    );
     expect(onDeleteMock).toHaveBeenCalledTimes(1);
-
-    await waitFor(() => {
-      expect(screen.queryByText(/delete selected/i)).not.toBeInTheDocument();
-    });
   });
 });
